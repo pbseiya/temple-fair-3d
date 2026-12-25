@@ -33,7 +33,7 @@ body.playing #hud{opacity:1}
 #interact.show{opacity:1}
 #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%) translateY(-8px);padding:9px 20px;border-radius:999px;font-size:13.5px;background:rgba(20,10,30,.9);border:1px solid rgba(255,209,102,.55);color:#ffe9b8;opacity:0;transition:.35s;pointer-events:none;z-index:40}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-#overlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,rgba(70,24,80,.55),rgba(4,2,10,.92) 70%);backdrop-filter:blur(3px)}
+#overlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,rgba(70,24,80,.35),rgba(4,2,10,.62) 70%);backdrop-filter:blur(2px)}
 #overlay.hidden{display:none}
 .card{max-width:560px;width:100%;padding:28px 30px 26px;border-radius:24px;text-align:left;background:rgba(16,8,26,.86);border:1px solid rgba(255,209,102,.32);box-shadow:0 24px 80px rgba(0,0,0,.6),0 0 60px rgba(255,120,60,.12) inset}
 .card .kicker{font-size:11px;letter-spacing:.28em;color:var(--pink);text-transform:uppercase;margin-bottom:8px}
@@ -64,6 +64,14 @@ body.playing #pad{display:flex}
 .pbtn{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(16,8,26,.72);color:#ffe9c4;font-size:16px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;padding:0}
 .pbtn:active,.pbtn.on{background:rgba(255,209,102,.4);color:#fff}
 .pbtn.act{width:58px;height:58px;border-radius:50%;font-family:Kanit,sans-serif;font-weight:800;font-size:21px;background:linear-gradient(95deg,#ffd166,#ff9d4d);color:#2a1204;box-shadow:0 8px 26px rgba(255,150,70,.4)}
+#tourcap{position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);text-align:center;z-index:38;pointer-events:none;opacity:0;transition:opacity .5s;width:92vw}
+#tourcap.show{opacity:1}
+#tourcap b{display:block;font-family:Kanit,sans-serif;font-weight:800;font-size:clamp(24px,4.2vw,46px);color:#fff3d1;text-shadow:0 2px 26px rgba(255,140,60,.65),0 0 70px rgba(0,0,0,.85)}
+#tourcap span{display:block;margin-top:6px;font-size:clamp(12px,1.7vw,18px);color:#ffe1ad;text-shadow:0 2px 14px rgba(0,0,0,.95)}
+#tourwm{position:fixed;left:20px;top:16px;z-index:38;font-size:12px;letter-spacing:.06em;color:#ffe9c4;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.95)}
+body.tour #tourwm{opacity:.9}
+body.tour #hud{opacity:0}
+#tourcap small{display:block;margin-top:4px;font-size:11px;letter-spacing:.14em;color:#ffcfa0;opacity:.8}
 @media (max-width:720px){#pad{right:12px;bottom:12px}}
 @media (max-width:720px){#hint{display:none}#brand h1{font-size:17px}#scorebar{gap:8px;font-size:11.5px;padding:6px 12px}.prz{width:22px;height:22px;font-size:13px}}
 </style>
@@ -93,6 +101,8 @@ body.playing #pad{display:flex}
 </div>
 
 <div id="toast"></div>
+<div id="tourcap"><b></b><span></span><small>pbseiya.github.io/temple-fair-3d</small></div>
+<div id="tourwm">🏮 มหกรรมงานวัด 3D · เดินชมรอบงานวัด</div>
 
 <div id="overlay">
   <div class="card">
@@ -107,6 +117,7 @@ body.playing #pad{display:flex}
     </div>
     <div class="row">
       <button class="btn" id="startBtn">เดินเข้างานวัด</button>
+      <button class="btn ghost" id="tourBtn">▶ ชมรอบงานวัด (อัตโนมัติ)</button>
       <span class="foot" id="ovFoot">ต้องต่ออินเทอร์เน็ต (โหลด Three.js จาก CDN)</span>
     </div>
   </div>
@@ -613,7 +624,7 @@ canvas.addEventListener('touchmove', (e) => {
   dragX = t.clientX; dragY = t.clientY;
 }, { passive: true });
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' || e.key === 'Escape') { if (mgOpen) closeMg(); return; }
+  if (e.code === 'Escape' || e.key === 'Escape') { if (mgOpen) closeMg(); else if (tour.on) endTour(); return; }
   const k = normKey(e);
   if (k === 'KeyE') { if (!e.repeat) pressE(); return; }
   if (k) keys[k] = true;
@@ -884,12 +895,108 @@ function initWatergun(g) {
 }
 
 /* ---------- main loop ---------- */
+/* ---------- fireworks ---------- */
+const fw = { list: [], next: 1.0 };
+const FWCOLS = [0xff5d8f, 0xffd166, 0x4cc9f0, 0xb388ff, 0xff8c42, 0x7cffb2];
+function burst(x, y, z, color) {
+  const N = 140, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), cols = new Float32Array(N * 3);
+  const c = new THREE.Color(color), c2 = new THREE.Color().setHSL(rnd(0, 1), 0.8, 0.7);
+  for (let i = 0; i < N; i++) {
+    const th = rnd(0, Math.PI * 2), ph = Math.acos(rnd(-1, 1)), sp = rnd(3, 9);
+    vel[i * 3] = Math.sin(ph) * Math.cos(th) * sp; vel[i * 3 + 1] = Math.cos(ph) * sp; vel[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * sp;
+    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+    const cc = Math.random() < 0.35 ? c2 : c; cols[i * 3] = cc.r; cols[i * 3 + 1] = cc.g; cols[i * 3 + 2] = cc.b;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const m = new THREE.PointsMaterial({ size: 0.55, vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const p = new THREE.Points(g, m); scene.add(p);
+  fw.list.push({ p, vel, t: 0, life: rnd(1.6, 2.2) });
+}
+function spawnFirework() {
+  burst(rnd(-42, 42), rnd(25, 40), rnd(-80, -26), pick(FWCOLS));
+  if (Math.random() < 0.35) setTimeout(() => burst(rnd(-42, 42), rnd(25, 40), rnd(-80, -26), pick(FWCOLS)), 380);
+}
+function updateFireworks(dt) {
+  fw.next -= dt;
+  if (fw.next <= 0) { fw.next = rnd(2.6, 4.4); spawnFirework(); }
+  for (let i = fw.list.length - 1; i >= 0; i--) {
+    const f = fw.list[i]; f.t += dt;
+    const a = f.p.geometry.attributes.position;
+    for (let j = 0; j < a.count; j++) {
+      f.vel[j * 3 + 1] -= 4.2 * dt;
+      a.array[j * 3] += f.vel[j * 3] * dt; a.array[j * 3 + 1] += f.vel[j * 3 + 1] * dt; a.array[j * 3 + 2] += f.vel[j * 3 + 2] * dt;
+    }
+    a.needsUpdate = true;
+    const q = Math.max(0, 1 - f.t / f.life);
+    f.p.material.opacity = q * (0.55 + 0.45 * Math.abs(Math.sin(f.t * 16)));
+    if (f.t >= f.life) { scene.remove(f.p); f.p.geometry.dispose(); f.p.material.dispose(); fw.list.splice(i, 1); }
+  }
+}
+
+/* ---------- auto tour (for demos / FB video) ---------- */
+const TOUR = [
+  { d: 7, p: [[0, 26, 34], [0, 20, 22]], l: [[0, 6, -30], [0, 8, -38]], t: 'มหกรรมงานวัด 3D', s: 'คืนนี้ลานวัดเปิดไฟเต็มลาน · เดินเที่ยวได้ทุกมุม' },
+  { d: 7, p: [[0, 20, 22], [0, 3.2, 24]], l: [[0, 8, -38], [0, 5, -42]], t: 'ยินดีต้อนรับเข้างานวัด', s: 'พระอุโบสถหลังคาทองเด่นอยู่ตรงหน้า' },
+  { d: 7, p: [[-2, 3.4, 10], [-13, 6, 4]], l: [[-27, 10, -16], [-27, 10, -16]], t: 'ชิงช้าสวรรค์', s: 'หมุนช้า ๆ ไฟหลากสี เห็นทั่วทั้งงาน' },
+  { d: 7, p: [[-4, 5, -14], [2, 7, -30]], l: [[0, 12, -52], [0, 12, -52]], t: 'พระอุโบสถ', s: 'หลังคาทอง 2 ชั้น เปิดไฟทั้งหลัง' },
+  { d: 6, p: [[-10, 2.0, -2.5], [-11, 2.0, -4.5]], l: [[-15, 2.6, -7], [-15, 2.6, -7]], t: 'ซุ้มปลาโป่ง', s: 'คลิกค้างชาร์จ แล้วปล่อย · ลูกธรรมดา +10 ลูกทอง +30' },
+  { d: 6, p: [[10, 2.0, -3], [11, 2.0, -4.5]], l: [[15, 2.4, -7], [15, 2.4, -7]], t: 'ซุ้มสาวน้อยตกน้ำ', s: 'คลิกให้ไว · โดนเป้า +10' },
+  { d: 6, p: [[0, 2.2, -22.5], [0, 2.4, -25]], l: [[0, 3.4, -30], [0, 3.4, -30]], t: 'ซุ้มยิงปืนจุกน้ำ', s: 'ยิงเป้าเคลื่อนที่ · โดน +8' },
+  { d: 6, p: [[16, 4, 15], [19, 4.4, 13]], l: [[28, 4, 8], [28, 4, 8]], t: 'เวทีรำวงย้อนยุค', s: 'ดนตรี สี แสง ตลอดคืน' },
+  { d: 5, p: [[-14, 2.2, 14], [-17, 2.2, 17]], l: [[-21, 2.2, 20], [-21, 2.2, 20]], t: 'ของกินงานวัด', s: 'ลูกชิ้นทอด · สายไหม · น้ำหวาน · ขนมครก' },
+  { d: 7, p: [[0, 6, 20], [0, 12, 30]], l: [[0, 10, -40], [0, 12, -40]], t: 'แล้วมาเที่ยวกันใหม่', s: 'เล่นได้ที่ pbseiya.github.io/temple-fair-3d' },
+];
+const tour = { on: false, i: 0, t: 0, shown: -1 };
+const tourCap = $('tourcap'), tourB = tourCap.querySelector('b'), tourS = tourCap.querySelector('span');
+const _tp = new THREE.Vector3(), _tl = new THREE.Vector3();
+function easeTour(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+function tlerp(a, b, k, out) { out.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); return out; }
+function startTour() {
+  tour.on = true; tour.i = 0; tour.t = 0; tour.shown = -1;
+  started = false; overlay.classList.add('hidden'); document.body.classList.remove('playing');
+  document.body.classList.add('tour');
+  if (document.pointerLockElement) document.exitPointerLock();
+  spawnFirework(); beep(660, 0.1);
+}
+function endTour() {
+  if (!tour.on) return;
+  tour.on = false; document.body.classList.remove('tour'); tourCap.classList.remove('show');
+  for (const k in keys) keys[k] = false;
+  setOverlay('start');
+}
+function updateTour(dt) {
+  if (tour.freeze) return;
+  const sh = TOUR[tour.i];
+  if (tour.shown !== tour.i) { tour.shown = tour.i; tourB.textContent = sh.t; tourS.textContent = sh.s; tourCap.classList.add('show'); }
+  tour.t += dt;
+  const k = easeTour(Math.min(1, tour.t / sh.d));
+  tlerp(sh.p[0], sh.p[1], k, _tp); tlerp(sh.l[0], sh.l[1], k, _tl);
+  camera.position.copy(_tp); camera.lookAt(_tl);
+  if (tour.t >= sh.d) { tour.i = (tour.i + 1) % TOUR.length; tour.t = 0; }
+}
+function tourFrame(T) {
+  const total = TOUR.reduce((a, s) => a + s.d, 0); T = ((T % total) + total) % total;
+  let i = 0; while (T >= TOUR[i].d) { T -= TOUR[i].d; i++; }
+  const sh = TOUR[i], k = easeTour(Math.min(1, T / sh.d));
+  tlerp(sh.p[0], sh.p[1], k, _tp); tlerp(sh.l[0], sh.l[1], k, _tl);
+  camera.position.copy(_tp); camera.lookAt(_tl);
+  tourB.textContent = sh.t; tourS.textContent = sh.s; tourCap.classList.add('show');
+  tour.freeze = true; tour.on = true; tour.i = i; tour.t = T;
+  started = false; document.body.classList.remove('playing'); document.body.classList.add('tour');
+  overlay.classList.add('hidden');
+  return total;
+}
+$('tourBtn').addEventListener('click', startTour);
+window.__tf.tour = { start: startTour, end: endTour, state: tour, shots: TOUR, frame: tourFrame };
+
 const clock = new THREE.Clock();
 const interactEl = $('interact');
 let lastLabel = '', bobT = 0;
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+  let dt = Math.min(0.05, clock.getDelta()); const t = clock.elapsedTime;
+  if (tour.fixed) dt = 1 / 24;
   // ferris wheel
   ferris.wheel.rotation.z -= dt * 0.17;
   for (const gd of ferris.gondolas) gd.rotation.z = -ferris.wheel.rotation.z;
@@ -906,25 +1013,36 @@ function animate() {
     const vx = -Math.sin(a) * u.rx * u.sp, vz = Math.cos(a) * u.rz * u.sp;
     p.rotation.y = Math.atan2(vx, vz);
   }
-  // player
+  // camera: tour > title-screen orbit > first-person player
   let moving = false;
-  if (isPlaying()) {
-    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    if (f || s) {
-      moving = true;
-      const len = Math.hypot(f, s), sf = (keys.ShiftLeft || keys.ShiftRight) ? 6.8 : 3.4;
-      player.x += (-Math.sin(player.yaw) * f + Math.cos(player.yaw) * s) / len * sf * dt;
-      player.z += (-Math.cos(player.yaw) * f - Math.sin(player.yaw) * s) / len * sf * dt;
+  if (tour.on) {
+    updateTour(dt);
+  } else {
+    if (isPlaying()) {
+      const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+      if (f || s) {
+        moving = true;
+        const len = Math.hypot(f, s), sf = (keys.ShiftLeft || keys.ShiftRight) ? 6.8 : 3.4;
+        player.x += (-Math.sin(player.yaw) * f + Math.cos(player.yaw) * s) / len * sf * dt;
+        player.z += (-Math.cos(player.yaw) * f - Math.sin(player.yaw) * s) / len * sf * dt;
+      }
+      collidePlayer();
     }
-    collidePlayer();
+    if (!started) {
+      const a = t * 0.05;
+      camera.position.set(Math.sin(a) * 26, 10.5 + Math.sin(t * 0.23) * 2.5, Math.cos(a) * 26 - 12);
+      camera.lookAt(0, 7, -32);
+    } else {
+      bobT += dt * (moving ? (keys.ShiftLeft || keys.ShiftRight ? 13 : 8.5) : 0);
+      camera.position.set(player.x, EYE + Math.sin(bobT) * 0.035 * (moving ? 1 : 0), player.z);
+      camera.rotation.set(player.pitch, player.yaw, 0);
+    }
   }
-  bobT += dt * (moving ? (keys.ShiftLeft || keys.ShiftRight ? 13 : 8.5) : 0);
-  camera.position.set(player.x, EYE + Math.sin(bobT) * 0.035 * (moving ? 1 : 0), player.z);
-  camera.rotation.set(player.pitch, player.yaw, 0);
   // interact prompt
   const near = isPlaying() ? nearestBooth() : null;
   const label = near ? `กด E — เล่นซุ้ม ${near.title}` : '';
   if (label !== lastLabel) { lastLabel = label; if (label) interactEl.textContent = label; interactEl.classList.toggle('show', !!label); }
+  updateFireworks(dt);
   renderer.render(scene, camera);
 }
 animate();
