@@ -54,6 +54,17 @@ body.playing #hud{opacity:1}
 #mghead h3{margin:0;font-family:Kanit,sans-serif;font-size:20px;font-weight:800;color:#fff2d6}
 #mginfo{font-size:13px;color:#ffe1ad}
 #mgcanvas{width:100%;aspect-ratio:16/10;max-height:72vh;border-radius:18px;border:1px solid rgba(255,209,102,.3);background:#12081c;box-shadow:0 20px 60px rgba(0,0,0,.55);cursor:crosshair;display:block}
+#pad{position:absolute;right:20px;bottom:16px;display:none;gap:10px;align-items:flex-end;pointer-events:auto}
+body.playing #pad{display:flex}
+.dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:6px}
+.dpad .pbtn:nth-child(1){grid-column:2;grid-row:1}
+.dpad .pbtn:nth-child(2){grid-column:1;grid-row:2}
+.dpad .pbtn:nth-child(3){grid-column:2;grid-row:2}
+.dpad .pbtn:nth-child(4){grid-column:3;grid-row:2}
+.pbtn{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(16,8,26,.72);color:#ffe9c4;font-size:16px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;padding:0}
+.pbtn:active,.pbtn.on{background:rgba(255,209,102,.4);color:#fff}
+.pbtn.act{width:58px;height:58px;border-radius:50%;font-family:Kanit,sans-serif;font-weight:800;font-size:21px;background:linear-gradient(95deg,#ffd166,#ff9d4d);color:#2a1204;box-shadow:0 8px 26px rgba(255,150,70,.4)}
+@media (max-width:720px){#pad{right:12px;bottom:12px}}
 @media (max-width:720px){#hint{display:none}#brand h1{font-size:17px}#scorebar{gap:8px;font-size:11.5px;padding:6px 12px}.prz{width:22px;height:22px;font-size:13px}}
 </style>
 </head>
@@ -67,9 +78,18 @@ body.playing #hud{opacity:1}
     <button class="pill" id="snd" title="เสียง">🔊</button>
   </div>
   <div id="dot"></div>
-  <div id="hint">WASD เดิน · Shift วิ่ง · เมาส์ มอง · E เล่นซุ้ม · Esc หยุด</div>
+  <div id="hint">W A S D / ลูกศร เดิน · ลากเมาส์ = มอง · E เล่นซุ้ม · Esc หยุด</div>
   <div id="scorebar" class="glass"><span>แต้ม</span><span id="pts">0</span><span id="shelf"></span></div>
   <div id="interact"></div>
+  <div id="pad">
+    <div class="dpad">
+      <button class="pbtn" data-k="KeyW" title="เดินหน้า">▲</button>
+      <button class="pbtn" data-k="KeyA" title="เลี้ยวซ้าย">◀</button>
+      <button class="pbtn" data-k="KeyS" title="ถอยหลัง">▼</button>
+      <button class="pbtn" data-k="KeyD" title="เลี้ยวขวา">▶</button>
+    </div>
+    <button class="pbtn act" id="padE" title="เล่นซุ้ม">E</button>
+  </div>
 </div>
 
 <div id="toast"></div>
@@ -83,6 +103,7 @@ body.playing #hud{opacity:1}
       <div><b>W A S D</b> เดิน</div><div><b>เมาส์</b> มองรอบตัว</div>
       <div><b>Shift</b> วิ่ง</div><div><b>E</b> เล่นซุ้มเมื่อเข้าใกล้</div>
       <div><b>Esc</b> หยุด / ปล่อยเมาส์</div><div><b>🎯</b> ปลาโป่ง · สาวน้อยตกน้ำ · ยิงปืนจุกน้ำ</div>
+      <div style="grid-column:1/-1"><b>🕹 ปุ่มบนจอ</b> มุมขวาล่าง กดเดิน/ถอย/เลี้ยว/E ได้ (เมาส์หรือนิ้ว)</div>
     </div>
     <div class="row">
       <button class="btn" id="startBtn">เดินเข้างานวัด</button>
@@ -523,8 +544,29 @@ $('snd').addEventListener('click', () => { state.sound = !state.sound; save(); r
 const player = { x: 0, z: 18, yaw: 0, pitch: 0 };
 const keys = {};
 const EYE = 1.7;
-let started = false, locked = false, mgOpen = false;
+let started = false, locked = false, mgOpen = false, dragging = false;
 const overlay = $('overlay');
+function isPlaying() { return started && !mgOpen && overlay.classList.contains('hidden'); }
+function look(mx, my) { player.yaw -= mx * 0.0022; player.pitch = clamp(player.pitch - my * 0.002, -1.15, 1.15); }
+function normKey(e) {
+  const c = e.code || '';
+  if (c === 'ArrowUp') return 'KeyW'; if (c === 'ArrowDown') return 'KeyS';
+  if (c === 'ArrowLeft') return 'KeyA'; if (c === 'ArrowRight') return 'KeyD';
+  if (/^(Key[WASDE]|ShiftLeft|ShiftRight)$/.test(c)) return c;
+  const kc = { 87: 'KeyW', 65: 'KeyA', 83: 'KeyS', 68: 'KeyD', 69: 'KeyE', 38: 'KeyW', 40: 'KeyS', 37: 'KeyA', 39: 'KeyD', 16: 'ShiftLeft' }[e.keyCode];
+  if (kc) return kc;
+  const k = (e.key || '').toLowerCase();
+  return { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', shift: 'ShiftLeft', arrowup: 'KeyW', arrowdown: 'KeyS', arrowleft: 'KeyA', arrowright: 'KeyD' }[k] || c;
+}
+function tryLock() {
+  if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
+  try { const pl = canvas.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } catch (e) {}
+}
+function pressE() {
+  if (!isPlaying()) return;
+  const b = nearestBooth();
+  if (b) openMg(b); else toast('เดินเข้าไปใกล้ซุ้มก่อน แล้วค่อยกด E');
+}
 function setOverlay(mode) {
   const k = $('ovKicker'), t = $('ovTitle'), l = $('ovLead'), b = $('startBtn');
   if (mode === 'start') {
@@ -544,29 +586,49 @@ function startGame() {
   started = true;
   overlay.classList.add('hidden');
   document.body.classList.add('playing');
-  if (canvas.requestPointerLock) { const pl = canvas.requestPointerLock(); if (pl && pl.catch) pl.catch(() => setOverlay('pause')); }
+  tryLock();
+  toast('W A S D เดิน · ลากเมาส์เพื่อมอง · กด E เล่นซุ้ม', 3000);
   beep(520, 0.1);
 }
 $('startBtn').addEventListener('click', startGame);
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  if (locked && started && !mgOpen) overlay.classList.add('hidden');
-  else if (!locked && started && !mgOpen) setOverlay('pause');
+  if (locked) { dragging = false; if (started && !mgOpen) overlay.classList.add('hidden'); }
+  else if (started && !mgOpen) setOverlay('pause');
 });
 addEventListener('mousemove', (e) => {
-  if (!locked || mgOpen) return;
-  player.yaw -= e.movementX * 0.0022;
-  player.pitch = clamp(player.pitch - e.movementY * 0.002, -1.15, 1.15);
+  if (mgOpen) return;
+  if (locked || dragging) look(e.movementX || 0, e.movementY || 0);
 });
+canvas.addEventListener('mousedown', (e) => {
+  if (!isPlaying()) return;
+  dragging = true; tryLock();
+});
+addEventListener('mouseup', () => { dragging = false; });
+let dragX = 0, dragY = 0;
+canvas.addEventListener('touchstart', (e) => { if (!isPlaying()) return; const t = e.touches[0]; if (t) { dragX = t.clientX; dragY = t.clientY; } }, { passive: true });
+canvas.addEventListener('touchmove', (e) => {
+  if (!isPlaying()) return; const t = e.touches[0]; if (!t) return;
+  look((t.clientX - dragX) * 1.6, (t.clientY - dragY) * 1.6);
+  dragX = t.clientX; dragY = t.clientY;
+}, { passive: true });
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') { if (mgOpen) closeMg(); return; }
-  keys[e.code] = true;
-  if (e.code === 'KeyE' && started && !mgOpen && locked) {
-    const b = nearestBooth(); if (b) openMg(b);
-  }
+  if (e.code === 'Escape' || e.key === 'Escape') { if (mgOpen) closeMg(); return; }
+  const k = normKey(e);
+  if (k === 'KeyE') { if (!e.repeat) pressE(); return; }
+  if (k) keys[k] = true;
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', (e) => { const k = normKey(e); if (k) keys[k] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; dragging = false; });
+document.querySelectorAll('#pad .pbtn[data-k]').forEach((btn) => {
+  const k = btn.dataset.k;
+  const on = (e) => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (err) {} keys[k] = true; btn.classList.add('on'); };
+  const off = () => { keys[k] = false; btn.classList.remove('on'); };
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off); btn.addEventListener('pointercancel', off); btn.addEventListener('lostpointercapture', off);
+});
+$('padE').addEventListener('click', pressE);
+window.__tf = { player, keys, state, isPlaying, look, normKey };
 
 function nearestBooth() {
   let best = null, bd = 5.4;
@@ -846,7 +908,7 @@ function animate() {
   }
   // player
   let moving = false;
-  if (started && locked && !mgOpen) {
+  if (isPlaying()) {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     if (f || s) {
       moving = true;
@@ -860,7 +922,7 @@ function animate() {
   camera.position.set(player.x, EYE + Math.sin(bobT) * 0.035 * (moving ? 1 : 0), player.z);
   camera.rotation.set(player.pitch, player.yaw, 0);
   // interact prompt
-  const near = (started && !mgOpen) ? nearestBooth() : null;
+  const near = isPlaying() ? nearestBooth() : null;
   const label = near ? `กด E — เล่นซุ้ม ${near.title}` : '';
   if (label !== lastLabel) { lastLabel = label; if (label) interactEl.textContent = label; interactEl.classList.toggle('show', !!label); }
   renderer.render(scene, camera);
