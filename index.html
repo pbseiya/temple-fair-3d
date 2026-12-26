@@ -67,6 +67,9 @@ body.playing #pad{display:flex}
 .pbtn.act{width:58px;height:58px;border-radius:50%;font-family:Kanit,sans-serif;font-weight:800;font-size:21px;background:linear-gradient(95deg,#ffd166,#ff9d4d);color:#2a1204;box-shadow:0 8px 26px rgba(255,150,70,.4)}
 #tourcap{position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);text-align:center;z-index:38;pointer-events:none;opacity:0;transition:opacity .5s;width:92vw}
 #tourcap.show{opacity:1}
+body.tourg #tourcap{display:none}
+body.tourg #mg{background:rgba(4,2,10,.9)}
+body.tourg #mginfo{font-size:15px;color:#ffe1ad}
 #tourcap b{display:block;font-family:Kanit,sans-serif;font-weight:800;font-size:clamp(24px,4.2vw,46px);color:#fff3d1;text-shadow:0 2px 26px rgba(255,140,60,.65),0 0 70px rgba(0,0,0,.85)}
 #tourcap span{display:block;margin-top:6px;font-size:clamp(12px,1.7vw,18px);color:#ffe1ad;text-shadow:0 2px 14px rgba(0,0,0,.95)}
 #tourwm{position:fixed;left:20px;top:16px;z-index:38;font-size:12px;letter-spacing:.06em;color:#ffe9c4;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.95)}
@@ -113,7 +116,7 @@ body.tour #hud{opacity:0}
     <div class="keys">
       <div><b>W A S D</b> เดิน</div><div><b>เมาส์</b> มองรอบตัว</div>
       <div><b>Shift</b> วิ่ง</div><div><b>E</b> เล่นซุ้มเมื่อเข้าใกล้</div>
-      <div><b>Esc</b> หยุด / ปล่อยเมาส์</div><div><b>🎯</b> ปลาโป่ง · สาวน้อยตกน้ำ · ยิงปืนจุกน้ำ</div>
+      <div><b>Esc</b> หยุด / ปล่อยเมาส์</div><div><b>🎯</b> ปลาโป่ง · สาวน้อยตกน้ำ · ยิงปืนจุกน้ำ · ปาเป้า</div>
       <div style="grid-column:1/-1"><b>🕹 ปุ่มบนจอ</b> มุมขวาล่าง กดเดิน/ถอย/เลี้ยว/E ได้ (เมาส์หรือนิ้ว)</div>
     </div>
     <div class="row">
@@ -445,6 +448,8 @@ function makeBooth({ x, z, title, sub, bg1, bg2, color, game }) {
 makeBooth({ x: -15, z: -7, title: 'ปลาโป่ง', sub: 'ปาเป้าลูกโป่ง · ลูกธรรมดา +10 · ลูกทอง +30', bg1: '#5e0f1f', bg2: '#e0384f', color: 0xff5d8f, game: 'balloon' });
 makeBooth({ x: 15, z: -7, title: 'สาวน้อยตกน้ำ', sub: 'ยิงให้ไว · โดน +10', bg1: '#0b2c48', bg2: '#1e88c7', color: 0x4cc9f0, game: 'girl' });
 makeBooth({ x: 0, z: -30, title: 'ยิงปืนจุกน้ำ', sub: 'ยิงเป้าเคลื่อนที่ · โดน +8', bg1: '#3a2300', bg2: '#c78a10', color: 0xffd166, game: 'watergun' });
+makeBooth({ x: 13, z: -21, title: 'ปาเป้า', sub: 'ปาเป้า 5 ดอก · กลางเป้า +30 · ในวง +20/+10', bg1: '#123a5c', bg2: '#2d7be0', color: 0x4cc9f0, game: 'dart' });
+warm(13, 5, -20, 0xffb066, 45, 22);
 
 /* ---------- food stalls ---------- */
 function makeStall({ x, z, title, bg1, bg2, color }) {
@@ -863,14 +868,17 @@ function newGame(type) {
     gx.fillStyle = '#e6d6bd'; gx.font = "500 22px 'IBM Plex Sans Thai',sans-serif"; gx.fillText(`คะแนนรวมตอนนี้ ${state.pts} แต้ม`, W / 2, 350);
     for (const b of g.btns) { gx.fillStyle = b.act === 'again' ? '#ffd166' : 'rgba(255,255,255,.12)'; roundRect(gx, b.x, b.y, b.w, b.h, 28); gx.fill(); gx.fillStyle = b.act === 'again' ? '#2a1204' : '#ffe9c4'; gx.font = "700 22px Kanit,sans-serif"; gx.textBaseline = 'middle'; gx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1); gx.textBaseline = 'alphabetic'; }
   };
-  if (type === 'balloon') initBalloon(g); else if (type === 'girl') initGirl(g); else initWatergun(g);
+  if (type === 'balloon') initBalloon(g); else if (type === 'girl') initGirl(g); else if (type === 'dart') initDart(g); else initWatergun(g);
   return g;
 }
 function mgLoop(ts) {
   if (!mg) return;
-  const dt = Math.min(0.05, Math.max(0, (ts - mgLast) / 1000)); mgLast = ts; mg.t += dt;
-  if (mg.ended) { mg.endT += dt; if (mg.endT > 0.25) mg.over = true; }
-  else mg.update(dt);
+  const dt = Math.min(0.05, Math.max(0, (ts - mgLast) / 1000)); mgLast = ts;
+  if (!tour.on) {
+    mg.t += dt;
+    if (mg.ended) { mg.endT += dt; if (mg.endT > 0.25) mg.over = true; }
+    else mg.update(dt);
+  }
   mg.draw(mgx);
   if (!mg.ended) drawFloats(mg, mgx);
   mgRaf = requestAnimationFrame(mgLoop);
@@ -895,6 +903,43 @@ mgc.addEventListener('mousedown', (e) => {
 });
 addEventListener('mouseup', (e) => { if (mg && !mg.ended && mg.onUp) mg.onUp(); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && mgOpen) closeMg(); });
+
+/* ---------- minigame 4: ปาเป้า ---------- */
+function initDart(g) {
+  g.limit = 14; g.ammo = 5; g.cool = 0; g.hits = [];
+  const B = { x: W / 2, y: 315, r: 175 }; g.board = B;
+  g.update = (dt) => { g.cool = Math.max(0, g.cool - dt); if (g.limit - g.t <= 0) g.finish(); };
+  g.onDown = (p) => {
+    if (g.ammo <= 0 || g.ended || g.cool > 0) return;
+    g.cool = 0.3; g.ammo--;
+    const d = Math.hypot(p.x - B.x, p.y - B.y);
+    const pts = d < 34 ? 30 : d < 86 ? 20 : d < 150 ? 10 : 0;
+    g.hits.push({ x: p.x, y: p.y });
+    if (pts) { g.score += pts; floatText(g, p.x, p.y - 34, '+' + pts, pts === 30 ? '#ffd166' : '#fff'); sfx.pop(); beep(pts === 30 ? 1180 : 820, 0.07, 'square', 0.06); }
+    else { sfx.thud(); }
+    if (g.ammo <= 0) g.finish();
+  };
+  const drawC = (gx, r, col) => { gx.fillStyle = col; gx.beginPath(); gx.arc(B.x, B.y, r, 0, 7); gx.fill(); };
+  g.draw = (gx) => {
+    bgFill(gx, '#2a0f3a', '#7a1230');
+    for (let i = 0; i < 18; i++) { gx.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.07)'; gx.fillRect(i * 54, 0, 54, H); }
+    topInfo(gx, `ลูกดอกเหลือ ${g.ammo} · คลิกเพื่อปาเป้า`, g.score, g.limit - g.t, (g.limit - g.t) / g.limit, '#ffd166');
+    drawC(gx, 184, '#3a1a10'); drawC(gx, 175, '#f0c060'); drawC(gx, 160, '#12203c'); drawC(gx, 150, '#e63946');
+    drawC(gx, 86, '#f1f5f9'); drawC(gx, 34, '#e63946'); drawC(gx, 12, '#ffd166');
+    gx.strokeStyle = 'rgba(0,0,0,.25)'; gx.lineWidth = 2;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; gx.beginPath(); gx.moveTo(B.x + Math.cos(a) * 160, B.y + Math.sin(a) * 160); gx.lineTo(B.x + Math.cos(a) * 175, B.y + Math.sin(a) * 175); gx.stroke(); }
+    gx.fillStyle = '#2a0f3a'; gx.font = "800 22px Kanit,sans-serif"; gx.textAlign = 'center'; gx.textBaseline = 'middle'; gx.fillText('ปาเป้า 20 บาท', B.x, B.y - 205);
+    for (const h of g.hits) {
+      const a = Math.atan2(h.y - B.y, h.x - B.x);
+      gx.strokeStyle = '#ffe9a8'; gx.lineWidth = 5; gx.lineCap = 'round';
+      gx.beginPath(); gx.moveTo(h.x, h.y); gx.lineTo(h.x + Math.cos(a) * 48, h.y + Math.sin(a) * 48); gx.stroke();
+      gx.fillStyle = '#ff5d8f'; gx.beginPath(); gx.arc(h.x + Math.cos(a) * 54, h.y + Math.sin(a) * 54, 7, 0, 7); gx.fill();
+      gx.fillStyle = '#fff'; gx.beginPath(); gx.arc(h.x, h.y, 4.5, 0, 7); gx.fill();
+    }
+    crosshair(gx, mouse.x, mouse.y, '#ffe9a8');
+    if (g.ended) g.drawResult(gx);
+  };
+}
 
 /* ---------- minigame 1: ปลาโป่ง ---------- */
 function spawnBalloon(g) {
@@ -1101,24 +1146,78 @@ function updateFireworks(dt) {
 
 /* ---------- auto tour (for demos / FB video) ---------- */
 const TOUR = [
-  { d: 7, p: [[0, 26, 34], [0, 20, 22]], l: [[0, 6, -30], [0, 8, -38]], t: 'มหกรรมงานวัด 3D', s: 'คืนนี้ลานวัดเปิดไฟเต็มลาน · เดินเที่ยวได้ทุกมุม' },
-  { d: 7, p: [[0, 20, 22], [0, 3.2, 24]], l: [[0, 8, -38], [0, 5, -42]], t: 'ยินดีต้อนรับเข้างานวัด', s: 'พระอุโบสถหลังคาทองเด่นอยู่ตรงหน้า' },
-  { d: 7, p: [[-2, 3.4, 10], [-13, 6, 4]], l: [[-27, 10, -16], [-27, 10, -16]], t: 'ชิงช้าสวรรค์', s: 'หมุนช้า ๆ ไฟหลากสี เห็นทั่วทั้งงาน' },
-  { d: 7, p: [[-4, 5, -14], [2, 7, -30]], l: [[0, 12, -52], [0, 12, -52]], t: 'พระอุโบสถ', s: 'หลังคาทอง 2 ชั้น เปิดไฟทั้งหลัง' },
-  { d: 6, p: [[-10, 2.0, -2.5], [-11, 2.0, -4.5]], l: [[-15, 2.6, -7], [-15, 2.6, -7]], t: 'ซุ้มปลาโป่ง', s: 'คลิกค้างชาร์จ แล้วปล่อย · ลูกธรรมดา +10 ลูกทอง +30' },
-  { d: 6, p: [[10, 2.0, -3], [11, 2.0, -4.5]], l: [[15, 2.4, -7], [15, 2.4, -7]], t: 'ซุ้มสาวน้อยตกน้ำ', s: 'คลิกให้ไว · โดนเป้า +10' },
-  { d: 6, p: [[0, 2.2, -22.5], [0, 2.4, -25]], l: [[0, 3.4, -30], [0, 3.4, -30]], t: 'ซุ้มยิงปืนจุกน้ำ', s: 'ยิงเป้าเคลื่อนที่ · โดน +8' },
-  { d: 6, p: [[16, 4, 15], [19, 4.4, 13]], l: [[28, 4, 8], [28, 4, 8]], t: 'เวทีรำวงย้อนยุค', s: 'ดนตรี สี แสง ตลอดคืน' },
-  { d: 5, p: [[-14, 2.2, 14], [-17, 2.2, 17]], l: [[-21, 2.2, 20], [-21, 2.2, 20]], t: 'ของกินงานวัด', s: 'ลูกชิ้นทอด · สายไหม · น้ำหวาน · ขนมครก' },
-  { d: 7, p: [[0, 6, 20], [0, 12, 30]], l: [[0, 10, -40], [0, 12, -40]], t: 'แล้วมาเที่ยวกันใหม่', s: 'เล่นได้ที่ pbseiya.github.io/temple-fair-3d' },
+  { d: 6, p: [[0, 26, 34], [0, 20, 22]], l: [[0, 6, -30], [0, 8, -38]], t: 'มหกรรมงานวัด 3D', s: 'คืนนี้ลานวัดเปิดไฟเต็มลาน · เดินเที่ยวได้ทุกมุม' },
+  { d: 6, p: [[0, 20, 22], [0, 3.2, 24]], l: [[0, 8, -38], [0, 5, -42]], t: 'ยินดีต้อนรับเข้างานวัด', s: 'พระอุโบสถหลังคาทองเด่นอยู่ตรงหน้า' },
+  { d: 6, p: [[-2, 3.4, 10], [-13, 6, 4]], l: [[-27, 10, -16], [-27, 10, -16]], t: 'ชิงช้าสวรรค์', s: 'หมุนช้า ๆ ไฟหลากสี เห็นทั่วทั้งงาน' },
+  { d: 6, p: [[-4, 5, -14], [2, 7, -30]], l: [[0, 12, -52], [0, 12, -52]], t: 'พระอุโบสถ', s: 'หลังคาทอง 2 ชั้น เปิดไฟทั้งหลัง' },
+  { d: 6, p: [[-9.5, 2.0, -3], [-11, 2.0, -5.2]], l: [[-15, 2.6, -7], [-15, 2.6, -7]], t: '🎯 ซุ้มปลาโป่ง', s: 'ปาเป้าลูกโป่งให้แตก · ลูกธรรมดา +10 · ลูกทอง +30', g: 'balloon', play: 5.6 },
+  { d: 6.5, p: [[9.5, 2.0, -3], [11, 2.0, -5.2]], l: [[15, 2.4, -7], [15, 2.4, -7]], t: '🎯 ซุ้มสาวน้อยตกน้ำ', s: 'คลิกให้โดนตอนโผล่ขึ้นมา · โดน +10', g: 'girl', play: 5.2 },
+  { d: 6.5, p: [[0, 2.2, -19], [0, 2.4, -21]], l: [[0, 3.4, -30], [0, 3.4, -30]], t: '🎯 ซุ้มยิงปืนจุกน้ำ', s: 'เล็งเป้าเป็ดแล้วยิง · โดน +8', g: 'watergun', play: 5.2 },
+  { d: 6, p: [[9, 2.1, -12], [10.3, 2.1, -15.2]], l: [[13, 3.2, -21], [13, 3.2, -21]], t: '🎯 ซุ้มปาเป้า', s: 'ปาเป้า 5 ดอก · กลางเป้า +30 · ในวง +20/+10', g: 'dart', play: 5.0 },
+  { d: 5, p: [[16, 4, 15], [19, 4.4, 13]], l: [[28, 4, 8], [28, 4, 8]], t: 'เวทีรำวงย้อนยุค', s: 'ดนตรี สี แสง ตลอดคืน' },
+  { d: 4.5, p: [[-14, 2.2, 14], [-17, 2.2, 17]], l: [[-21, 2.2, 20], [-21, 2.2, 20]], t: 'ของกินงานวัด', s: 'ลูกชิ้นทอด · สายไหม · น้ำหวาน · ขนมครก' },
+  { d: 6, p: [[0, 6, 20], [0, 12, 30]], l: [[0, 10, -40], [0, 12, -40]], t: 'แล้วมาเที่ยวกันใหม่', s: 'เล่นได้ที่ pbseiya.github.io/temple-fair-3d' },
 ];
 const tour = { on: false, i: 0, t: 0, shown: -1 };
+const tourAi = { shot: -1, t: 0, wait: 0 };
+function closeTourMg() {
+  if (!mg && !mgOpen) return;
+  mg = null; mgOpen = false; cancelAnimationFrame(mgRaf);
+  $('mg').classList.remove('show'); document.body.classList.remove('tourg'); const mi = $('mginfo'); if (mi) mi.textContent = '';
+}
+const DART_AIMS = [[6, 0.5], [46, 2.0], [112, -0.9], [74, 1.3], [20, 2.8]];
+function tourAutoPlay(dt) {
+  tourAi.wait = Math.max(0, tourAi.wait - dt);
+  const gm = mg;
+  if (gm.type === 'balloon') {
+    if (gm.ammo <= 0 || gm.dart) return;
+    let tgt = null;
+    for (const b of gm.balloons) if (b.alive && (!tgt || (b.gold && !tgt.gold))) tgt = b;
+    if (!tgt) return;
+    mouse.x = tgt.x; mouse.y = tgt.cy;
+    if (!gm.charging) { if (tourAi.wait <= 0) gm.onDown(mouse); }
+    else if (gm.charge >= 0.55) { gm.onUp(); tourAi.wait = 0.32; }
+  } else if (gm.type === 'girl') {
+    let sl = null;
+    for (const x of gm.slots) if (x.active && x.prog > 0.7) { sl = x; break; }
+    if (!sl) return;
+    const p = { x: sl.x + sl.w / 2, y: sl.y + sl.h / 2 };
+    mouse.x = p.x; mouse.y = p.y; gm.onDown(p);
+  } else if (gm.type === 'watergun') {
+    if (gm.cool > 0 || tourAi.wait > 0) return;
+    const d = gm.ducks.find(d => d.alive);
+    if (!d) return;
+    mouse.x = d.x; mouse.y = d.y; gm.onDown({ x: d.x, y: d.y }); tourAi.wait = 0.45;
+  } else if (gm.type === 'dart') {
+    if (gm.cool > 0 || gm.ammo <= 0 || tourAi.wait > 0) return;
+    const [r, a] = DART_AIMS[5 - gm.ammo];
+    const p = { x: gm.board.x + Math.cos(a) * r, y: gm.board.y + Math.sin(a) * r };
+    mouse.x = p.x; mouse.y = p.y; gm.onDown(p); tourAi.wait = 0.85;
+  }
+}
+function tourGameTick(dt, sh) {
+  if (!sh.g) { if (tourAi.shot !== -1) { tourAi.shot = -1; closeTourMg(); } return; }
+  if (tourAi.shot !== tour.i) {
+    tourAi.shot = tour.i; tourAi.t = 0; tourAi.wait = 0;
+    closeTourMg();
+    mg = newGame(sh.g); mgOpen = true; $('mg').classList.add('show'); $('mgtitle').textContent = sh.t; $('mginfo').textContent = sh.s;
+    document.body.classList.add('tourg');
+    mgLast = performance.now(); cancelAnimationFrame(mgRaf); mgRaf = requestAnimationFrame(mgLoop);
+  }
+  tourAi.t += dt;
+  if (!mg) return;
+  if (!mg.ended && tourAi.t >= (sh.play || 5)) mg.finish();
+  mg.t += dt;
+  if (mg.ended) { mg.endT += dt; if (mg.endT > 0.25) mg.over = true; }
+  else { mg.update(dt); tourAutoPlay(dt); }
+}
+
 const tourCap = $('tourcap'), tourB = tourCap.querySelector('b'), tourS = tourCap.querySelector('span');
 const _tp = new THREE.Vector3(), _tl = new THREE.Vector3();
 function easeTour(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
 function tlerp(a, b, k, out) { out.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); return out; }
 function startTour() {
-  ensureAudio();
+  ensureAudio(); closeTourMg(); tourAi.shot = -1;
   tour.on = true; tour.i = 0; tour.t = 0; tour.shown = -1;
   started = false; overlay.classList.add('hidden'); document.body.classList.remove('playing');
   document.body.classList.add('tour');
@@ -1127,6 +1226,7 @@ function startTour() {
 }
 function endTour() {
   if (!tour.on) return;
+  closeTourMg(); tourAi.shot = -1;
   tour.on = false; document.body.classList.remove('tour'); tourCap.classList.remove('show');
   for (const k in keys) keys[k] = false;
   setOverlay('start');
@@ -1139,6 +1239,7 @@ function updateTour(dt) {
   const k = easeTour(Math.min(1, tour.t / sh.d));
   tlerp(sh.p[0], sh.p[1], k, _tp); tlerp(sh.l[0], sh.l[1], k, _tl);
   camera.position.copy(_tp); camera.lookAt(_tl);
+  tourGameTick(dt, sh);
   if (tour.t >= sh.d) { tour.i = (tour.i + 1) % TOUR.length; tour.t = 0; }
 }
 function tourFrame(T) {
@@ -1155,6 +1256,7 @@ function tourFrame(T) {
 }
 $('tourBtn').addEventListener('click', startTour);
 window.__tf.tour = { start: startTour, end: endTour, state: tour, shots: TOUR, frame: tourFrame };
+window.__tf.dev = { tourStep(n, dt = 1 / 24) { for (let k = 0; k < n; k++) updateTour(dt); }, mgInfo: () => mg && ({ type: mg.type, score: mg.score, ended: mg.ended, over: mg.over, ammo: mg.ammo, t: mg.t }), total: () => TOUR.reduce((x, s) => x + s.d, 0) };
 window.__tf.audio = { ensure: ensureAudio, sfx, info: () => ({ state: ac && ac.state, step: mStep, timer: !!musicTimer }) };
 
 const clock = new THREE.Clock();
