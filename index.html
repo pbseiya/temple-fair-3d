@@ -112,11 +112,11 @@ body.tour #hud{opacity:0}
   <div class="card">
     <div class="kicker" id="ovKicker">Temple Fair · 3D</div>
     <h2 id="ovTitle">มหกรรม<em>งานวัด</em> 3D</h2>
-    <p class="lead" id="ovLead">คืนนี้ลานวัดเปิดไฟเต็มลาน — เดินเที่ยวแวะเกม 3 ซุ้ม สะสมแต้มแลกตุ๊กตากลับบ้าน</p>
+    <p class="lead" id="ovLead">คืนนี้ลานวัดเปิดไฟเต็มลาน — เดินเที่ยวแวะเกม 6 ซุ้ม สะสมแต้มแลกตุ๊กตากลับบ้าน</p>
     <div class="keys">
       <div><b>W A S D</b> เดิน</div><div><b>เมาส์</b> มองรอบตัว</div>
       <div><b>Shift</b> วิ่ง</div><div><b>E</b> เล่นซุ้มเมื่อเข้าใกล้</div>
-      <div><b>Esc</b> หยุด / ปล่อยเมาส์</div><div><b>🎯</b> ปลาโป่ง · สาวน้อยตกน้ำ · ยิงปืนจุกน้ำ · ปาเป้า</div>
+      <div><b>Esc</b> หยุด / ปล่อยเมาส์</div><div style="grid-column:1/-1"><b>🎯 6 ซุ้มเกม</b> ปลาโป่ง · สาวน้อยตกน้ำ · ยิงปืนจุกน้ำ · ปาเป้า · ตีตุ่น · ทอยห่วง</div>
       <div style="grid-column:1/-1"><b>🕹 ปุ่มบนจอ</b> มุมขวาล่าง กดเดิน/ถอย/เลี้ยว/E ได้ (เมาส์หรือนิ้ว)</div>
     </div>
     <div class="row">
@@ -449,7 +449,11 @@ makeBooth({ x: -15, z: -7, title: 'ปลาโป่ง', sub: 'ปาเป้
 makeBooth({ x: 15, z: -7, title: 'สาวน้อยตกน้ำ', sub: 'ยิงให้ไว · โดน +10', bg1: '#0b2c48', bg2: '#1e88c7', color: 0x4cc9f0, game: 'girl' });
 makeBooth({ x: 0, z: -30, title: 'ยิงปืนจุกน้ำ', sub: 'ยิงเป้าเคลื่อนที่ · โดน +8', bg1: '#3a2300', bg2: '#c78a10', color: 0xffd166, game: 'watergun' });
 makeBooth({ x: 13, z: -21, title: 'ปาเป้า', sub: 'ปาเป้า 5 ดอก · กลางเป้า +30 · ในวง +20/+10', bg1: '#123a5c', bg2: '#2d7be0', color: 0x4cc9f0, game: 'dart' });
+makeBooth({ x: -13, z: -21, title: 'ตีตุ่น', sub: 'ทุบตุ่นให้ไว · ตัวธรรมดา +10 · ตัวทอง +25', bg1: '#2e1050', bg2: '#7b2ff7', color: 0xb388ff, game: 'mole' });
+makeBooth({ x: -14, z: 12, title: 'ทอยห่วง', sub: 'ทอยห่วงคล้องขวดที่แกว่ง · เข้า +15 · กลางเป๊ะ +25', bg1: '#0b3d2e', bg2: '#12a36b', color: 0x4cd97b, game: 'ring' });
 warm(13, 5, -20, 0xffb066, 45, 22);
+warm(-13, 5, -20, 0xffb066, 45, 22);
+warm(-14, 4.5, 13, 0x9dffb0, 42, 24);
 
 /* ---------- food stalls ---------- */
 function makeStall({ x, z, title, bg1, bg2, color }) {
@@ -868,7 +872,7 @@ function newGame(type) {
     gx.fillStyle = '#e6d6bd'; gx.font = "500 22px 'IBM Plex Sans Thai',sans-serif"; gx.fillText(`คะแนนรวมตอนนี้ ${state.pts} แต้ม`, W / 2, 350);
     for (const b of g.btns) { gx.fillStyle = b.act === 'again' ? '#ffd166' : 'rgba(255,255,255,.12)'; roundRect(gx, b.x, b.y, b.w, b.h, 28); gx.fill(); gx.fillStyle = b.act === 'again' ? '#2a1204' : '#ffe9c4'; gx.font = "700 22px Kanit,sans-serif"; gx.textBaseline = 'middle'; gx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1); gx.textBaseline = 'alphabetic'; }
   };
-  if (type === 'balloon') initBalloon(g); else if (type === 'girl') initGirl(g); else if (type === 'dart') initDart(g); else initWatergun(g);
+  if (type === 'balloon') initBalloon(g); else if (type === 'girl') initGirl(g); else if (type === 'dart') initDart(g); else if (type === 'mole') initMole(g); else if (type === 'ring') initRing(g); else initWatergun(g);
   return g;
 }
 function mgLoop(ts) {
@@ -937,6 +941,120 @@ function initDart(g) {
       gx.fillStyle = '#fff'; gx.beginPath(); gx.arc(h.x, h.y, 4.5, 0, 7); gx.fill();
     }
     crosshair(gx, mouse.x, mouse.y, '#ffe9a8');
+    if (g.ended) g.drawResult(gx);
+  };
+}
+
+/* ---------- minigame 5: ตีตุ่น ---------- */
+function initMole(g) {
+  g.limit = 15; g.holes = [];
+  const cols = 3, rows = 2, bw = 205, bh = 168, x0 = W / 2 - bw, y0 = 250;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
+    g.holes.push({ x: x0 + c * bw, y: y0 + r * bh, r: 62, st: 0, t: 0, dur: 0, wait: rnd(0.05, 1.1), gold: false });
+  g.update = (dt) => {
+    let up = 0; for (const h of g.holes) if (h.st === 1) up++;
+    for (const h of g.holes) {
+      if (h.st === 0) { h.wait -= dt; if (h.wait <= 0 && up < 2) { h.st = 1; h.t = 0; h.dur = rnd(0.78, 1.25); h.gold = Math.random() < 0.16; up++; } }
+      else if (h.st === 1) { h.t += dt; if (h.t >= h.dur) { h.st = 0; h.wait = rnd(0.3, 0.95); } }
+      else if (h.st === 2) { h.t += dt; if (h.t >= 0.3) { h.st = 0; h.wait = rnd(0.45, 1.1); } }
+    }
+    if (g.limit - g.t <= 0) g.finish();
+  };
+  g.onDown = (p) => {
+    if (g.ended) return;
+    for (const h of g.holes) if (h.st === 1 && h.t > 0.1 && Math.abs(p.x - h.x) < 80 && p.y > h.y - 120 && p.y < h.y + 40) {
+      h.st = 2; h.t = 0;
+      const pts = h.gold ? 25 : 10; g.score += pts;
+      floatText(g, h.x, h.y - 100, '+' + pts, h.gold ? '#ffd166' : '#fff');
+      sfx.thud(); beep(h.gold ? 1150 : 760, 0.07, 'square', 0.06);
+      return;
+    }
+    sfx.thud();
+  };
+  g.draw = (gx) => {
+    bgFill(gx, '#1a2c1a', '#1f6b3a');
+    for (let i = 0; i < 16; i++) { gx.fillStyle = i % 2 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.06)'; gx.fillRect(0, i * 40, W, 20); }
+    topInfo(gx, 'ทุบตุ่นให้ไว! · ตัวทอง +25', g.score, g.limit - g.t, (g.limit - g.t) / g.limit, '#80ff9c');
+    gx.fillStyle = '#3a2a1a'; roundRect(gx, 60, 150, W - 120, 420, 26); gx.fill();
+    gx.fillStyle = 'rgba(255,220,150,.12)'; roundRect(gx, 70, 160, W - 140, 400, 22); gx.fill();
+    for (const h of g.holes) {
+      gx.fillStyle = '#170d06'; gx.beginPath(); gx.ellipse(h.x, h.y, 80, 30, 0, 0, 7); gx.fill();
+      const k = h.st === 1 ? clamp(Math.min(h.t / 0.13, (h.dur - h.t) / 0.13), 0, 1) : h.st === 2 ? 1 - h.t / 0.3 : 0;
+      if (k > 0.02) {
+        const cy = h.y + 14 - k * 66, fur = h.gold ? '#ffcf4d' : '#96633a', furD = h.gold ? '#e09a1c' : '#6a4222';
+        gx.fillStyle = furD; gx.beginPath(); gx.arc(h.x - 36, cy - 34, 15, 0, 7); gx.arc(h.x + 36, cy - 34, 15, 0, 7); gx.fill();
+        gx.fillStyle = fur; gx.beginPath(); gx.ellipse(h.x, cy, 50, 48, 0, 0, 7); gx.fill();
+        gx.fillStyle = '#f3d7bd'; gx.beginPath(); gx.ellipse(h.x, cy + 14, 32, 26, 0, 0, 7); gx.fill();
+        if (h.st === 2) {
+          gx.strokeStyle = '#2a1410'; gx.lineWidth = 4; gx.lineCap = 'round';
+          for (const sx of [-17, 17]) { gx.beginPath(); gx.moveTo(h.x + sx - 6, cy - 14); gx.lineTo(h.x + sx + 6, cy - 2); gx.moveTo(h.x + sx + 6, cy - 14); gx.lineTo(h.x + sx - 6, cy - 2); gx.stroke(); }
+          gx.fillStyle = '#ffe066'; gx.font = "800 34px Kanit,sans-serif"; gx.textAlign = 'center'; gx.fillText('★', h.x - 62, cy - 34); gx.fillText('★', h.x + 62, cy - 34);
+        } else {
+          gx.fillStyle = '#2a1410'; gx.beginPath(); gx.arc(h.x - 17, cy - 6, 6, 0, 7); gx.arc(h.x + 17, cy - 6, 6, 0, 7); gx.fill();
+          gx.fillStyle = '#e0526b'; gx.beginPath(); gx.arc(h.x, cy + 8, 8, 0, 7); gx.fill();
+          gx.strokeStyle = 'rgba(255,255,255,.75)'; gx.lineWidth = 2.5; gx.beginPath(); gx.moveTo(h.x - 10, cy + 18); gx.lineTo(h.x - 14, cy + 30); gx.moveTo(h.x + 10, cy + 18); gx.lineTo(h.x + 14, cy + 30); gx.moveTo(h.x, cy + 20); gx.lineTo(h.x, cy + 30); gx.stroke();
+        }
+      }
+      gx.fillStyle = '#241608'; gx.beginPath(); gx.ellipse(h.x, h.y + 12, 80, 26, 0, 0, Math.PI); gx.fill();
+    }
+    crosshair(gx, mouse.x, mouse.y, '#ffe9a8');
+    if (g.ended) g.drawResult(gx);
+  };
+}
+
+/* ---------- minigame 6: ทอยห่วง ---------- */
+function initRing(g) {
+  g.limit = 16; g.ammo = 5; g.cool = 0; g.rings = []; g.sway = { A: 54, w: 1.3 };
+  g.pegs = [];
+  for (let i = 0; i < 6; i++) g.pegs.push({ bx: 175 + i * 122, y: 352, h: 104, col: pick(['#ff5d8f', '#4cc9f0', '#ffd166', '#80ff9c', '#b388ff', '#ff8c42']) });
+  g.pegX = (pg) => pg.bx + g.sway.A * Math.sin(g.t * g.sway.w);
+  g.update = (dt) => {
+    g.cool = Math.max(0, g.cool - dt);
+    for (const r of g.rings) if (!r.done && g.t >= r.land) {
+      r.done = true;
+      let best = null, bd = 34;
+      for (const pg of g.pegs) { const d = Math.abs(g.pegX(pg) - r.tx); if (d < bd) { bd = d; best = pg; } }
+      if (best) {
+        const pts = bd <= 13 ? 25 : 15; g.score += pts; r.hit = best; r.perfect = bd <= 13;
+        floatText(g, r.tx, 200, '+' + pts, r.perfect ? '#ffd166' : '#fff');
+        beep(r.perfect ? 1180 : 880, 0.08, 'triangle', 0.07);
+      } else { sfx.thud(); }
+      if (g.ammo <= 0) g.finish();
+    }
+    if (g.limit - g.t <= 0) g.finish();
+  };
+  g.onDown = (p) => {
+    if (g.ended || g.ammo <= 0 || g.cool > 0) return;
+    g.cool = 0.26; g.ammo--;
+    g.rings.push({ t0: g.t, land: g.t + 0.42, tx: p.x, ty: p.y, done: false, hit: null, perfect: false });
+    beep(520, 0.06, 'sine', 0.06);
+  };
+  g.draw = (gx) => {
+    bgFill(gx, '#0b1e3a', '#4b1e6e');
+    for (let i = 0; i < 26; i++) { gx.fillStyle = 'rgba(255,255,255,.35)'; gx.beginPath(); gx.arc((i * 149) % W, (i * 83) % 240, 1.6, 0, 7); gx.fill(); }
+    topInfo(gx, `ห่วงเหลือ ${g.ammo} · คลิกเล็งขวด (ขวดแกว่ง!)`, g.score, g.limit - g.t, (g.limit - g.t) / g.limit, '#4cd97b');
+    gx.fillStyle = '#3a2a5a'; roundRect(gx, 60, 300, W - 120, 74, 16); gx.fill();
+    gx.fillStyle = 'rgba(255,255,255,.12)'; roundRect(gx, 66, 306, W - 132, 16, 8); gx.fill();
+    for (const pg of g.pegs) {
+      const x = g.pegX(pg);
+      gx.fillStyle = 'rgba(0,0,0,.35)'; gx.beginPath(); gx.ellipse(x, 322, 26, 8, 0, 0, 7); gx.fill();
+      gx.fillStyle = pg.col; roundRect(gx, x - 14, pg.y - pg.h + 34, 28, pg.h - 34, 10); gx.fill();
+      gx.fillStyle = pg.col; roundRect(gx, x - 6, pg.y - pg.h, 12, 44, 5); gx.fill();
+      gx.fillStyle = 'rgba(255,255,255,.35)'; roundRect(gx, x - 9, pg.y - pg.h + 42, 5, pg.h - 52, 3); gx.fill();
+      gx.fillStyle = '#ffd166'; gx.beginPath(); gx.arc(x, pg.y - pg.h - 4, 7, 0, 7); gx.fill();
+    }
+    for (const r of g.rings) {
+      if (r.done) {
+        if (r.hit) {
+          const x = g.pegX(r.hit);
+          gx.strokeStyle = r.perfect ? '#ffd166' : '#ff5d8f'; gx.lineWidth = 8; gx.beginPath(); gx.ellipse(x, r.hit.y - r.hit.h + 14, 24, 9, 0, 0, 7); gx.stroke();
+        } else { gx.strokeStyle = '#9aa3b5'; gx.lineWidth = 7; gx.beginPath(); gx.ellipse(r.tx, 380, 26, 9, 0, 0, 7); gx.stroke(); }
+      } else {
+        const k = clamp((g.t - r.t0) / 0.42, 0, 1), x = W / 2 + (r.tx - W / 2) * k, y = 560 + (r.ty - 560) * k - 130 * Math.sin(k * Math.PI);
+        gx.strokeStyle = '#ff9ab5'; gx.lineWidth = 8; gx.beginPath(); gx.ellipse(x, y, 24, 9, 0, 0, 7); gx.stroke();
+      }
+    }
+    crosshair(gx, mouse.x, mouse.y, '#b9ffd0');
     if (g.ended) g.drawResult(gx);
   };
 }
@@ -1154,6 +1272,8 @@ const TOUR = [
   { d: 6.5, p: [[9.5, 2.0, -3], [11, 2.0, -5.2]], l: [[15, 2.4, -7], [15, 2.4, -7]], t: '🎯 ซุ้มสาวน้อยตกน้ำ', s: 'คลิกให้โดนตอนโผล่ขึ้นมา · โดน +10', g: 'girl', play: 5.2 },
   { d: 6.5, p: [[0, 2.2, -19], [0, 2.4, -21]], l: [[0, 3.4, -30], [0, 3.4, -30]], t: '🎯 ซุ้มยิงปืนจุกน้ำ', s: 'เล็งเป้าเป็ดแล้วยิง · โดน +8', g: 'watergun', play: 5.2 },
   { d: 6, p: [[9, 2.1, -12], [10.3, 2.1, -15.2]], l: [[13, 3.2, -21], [13, 3.2, -21]], t: '🎯 ซุ้มปาเป้า', s: 'ปาเป้า 5 ดอก · กลางเป้า +30 · ในวง +20/+10', g: 'dart', play: 5.0 },
+  { d: 6.5, p: [[-9, 2.1, -12], [-10.3, 2.1, -15.2]], l: [[-13, 3.2, -21], [-13, 3.2, -21]], t: '🎯 ซุ้มตีตุ่น', s: 'ทุบตุ่นให้ไว · ตัวธรรมดา +10 · ตัวทอง +25', g: 'mole', play: 5.3 },
+  { d: 6.5, p: [[-2.5, 2.1, 17.5], [-8.4, 2.1, 9.2]], l: [[-14, 3.0, 12], [-14, 3.0, 12]], t: '🎯 ซุ้มทอยห่วง', s: 'ทอยห่วงคล้องขวดที่แกว่งไปมา · เข้า +15 · กลางเป๊ะ +25', g: 'ring', play: 5.5 },
   { d: 5, p: [[16, 4, 15], [19, 4.4, 13]], l: [[28, 4, 8], [28, 4, 8]], t: 'เวทีรำวงย้อนยุค', s: 'ดนตรี สี แสง ตลอดคืน' },
   { d: 4.5, p: [[-14, 2.2, 14], [-17, 2.2, 17]], l: [[-21, 2.2, 20], [-21, 2.2, 20]], t: 'ของกินงานวัด', s: 'ลูกชิ้นทอด · สายไหม · น้ำหวาน · ขนมครก' },
   { d: 6, p: [[0, 6, 20], [0, 12, 30]], l: [[0, 10, -40], [0, 12, -40]], t: 'แล้วมาเที่ยวกันใหม่', s: 'เล่นได้ที่ pbseiya.github.io/temple-fair-3d' },
@@ -1188,6 +1308,16 @@ function tourAutoPlay(dt) {
     const d = gm.ducks.find(d => d.alive);
     if (!d) return;
     mouse.x = d.x; mouse.y = d.y; gm.onDown({ x: d.x, y: d.y }); tourAi.wait = 0.45;
+  } else if (gm.type === 'mole') {
+    if (tourAi.wait > 0) return;
+    const h = gm.holes.find(h => h.st === 1 && h.t > 0.14 && h.t < h.dur - 0.12);
+    if (!h) return;
+    const p = { x: h.x, y: h.y - 46 }; mouse.x = p.x; mouse.y = p.y; gm.onDown(p); tourAi.wait = 0.2;
+  } else if (gm.type === 'ring') {
+    if (gm.cool > 0 || gm.ammo <= 0 || tourAi.wait > 0) return;
+    const pg = gm.pegs[(5 - gm.ammo) % gm.pegs.length];
+    const tx = pg.bx + gm.sway.A * Math.sin((gm.t + 0.42) * gm.sway.w);
+    const p = { x: tx, y: pg.y - pg.h + 8 }; mouse.x = p.x; mouse.y = p.y; gm.onDown(p); tourAi.wait = 0.72;
   } else if (gm.type === 'dart') {
     if (gm.cool > 0 || gm.ammo <= 0 || tourAi.wait > 0) return;
     const [r, a] = DART_AIMS[5 - gm.ammo];
